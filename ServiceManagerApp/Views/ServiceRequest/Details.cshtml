@@ -81,7 +81,7 @@
                     <div class="col-sm-6">
                         <dt class="small text-muted fw-normal mb-1">Request created</dt>
                         <dd class="mb-0 fw-semibold">
-                            @Model.CreatedAtUtc.ToString("dd MMM yyyy, HH:mm")
+                            @Model.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
                             <span class="small text-muted fw-normal">UTC</span>
                         </dd>
                     </div>
