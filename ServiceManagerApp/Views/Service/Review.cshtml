@@ -27,7 +27,7 @@
         <input asp-for="ReferenceNumber" type="hidden" />
         <input asp-for="ServiceRequest.Id" type="hidden" />
 
-        <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+        <div asp-validation-summary="All" class="text-danger small mb-3" role="alert"></div>
 
         <!-- Description -->
         <div class="card border-0 shadow-sm mb-4">
@@ -55,7 +55,7 @@
                             </span>
 
                             <span class="text-muted small">
-                                This service was created independently.
+                                This service was created independently or the linked request has been deleted.
                             </span>
 
                             @* <a asp-action="LinkRequest"
