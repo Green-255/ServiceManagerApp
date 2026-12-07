@@ -155,6 +155,43 @@
             </dl>
         </div>
 
+
+        <!-- Assigned workers -->
+        <div class="card-body border-top px-4 py-4">
+            <h2 class="h5 mb-3">Assigned workers</h2>
+
+            @if (!Model.Workers.Any())
+            {
+                <p class="text-muted mb-0">No workers assigned.</p>
+            }
+            else
+            {
+                <div class="list-group">
+                    @foreach (var worker in Model.Workers)
+                    {
+                        <a asp-controller="Worker"
+                           asp-action="Details"
+                           asp-route-id="@worker.Id"
+                           class="list-group-item list-group-item-action
+                            d-flex justify-content-between align-items-center">
+
+                            <div>
+                                <div class="fw-semibold">@worker.Name</div>
+                                <div class="small text-muted">
+                                    @(worker.SkillLevel?.ToString() ?? "Not set")
+                                </div>
+                            </div>
+
+                            <span class="small text-muted">
+                                @(worker.Status?.ToString() ?? "Not set")
+                            </span>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+
+
         <!-- Destructive action, separated from editing -->
         <div class="card-footer bg-white px-4 py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <span class="small text-muted">Service management</span>

@@ -290,7 +290,9 @@ public class ServiceController : Controller
         //    })
         //    .FirstOrDefaultAsync();
 
-        var service = await _context.Services.FindAsync(id);
+        var service = await _context.Services
+            .Include(s => s.Workers)
+            .FirstOrDefaultAsync(s => s.Id == id);
         if (service == null)
         {
             return NotFound();
@@ -306,6 +308,15 @@ public class ServiceController : Controller
             Priority = service.Priority,
             Duration = service.Duration,
             Location = service.Location,
+            Workers = service.Workers
+                .Select(w => new WorkerDetailsInServiceDetails
+                {
+                    Id = w.Id,
+                    Name = w.Name,
+                    Status = w.AvailabilityStatus.ToString(),
+                    SkillLevel = w.SkillLevel?.ToString() ?? "Not set",
+                })
+                .ToList(),
             SkillLevel = service.SkillLevel?.ToString() ?? "Not set",
             Description = service.Description,
             Cost = service.Cost
