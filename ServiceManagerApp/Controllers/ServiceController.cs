@@ -34,7 +34,8 @@ public class ServiceController : Controller
     {
         var services = await _context.Services
             .AsNoTracking()
-            .OrderByDescending(s => s.Priority)
+            .OrderBy(s => s.Status == ServiceStatus.Cancelled)
+            .ThenByDescending(s => s.Priority)
             .ThenBy(s => s.DueAtUtc)
             .Select(s => new ServiceIndexListViewModel
             {
@@ -105,8 +106,6 @@ public class ServiceController : Controller
             .Where(w => newService.WorkerIds.Contains(w.Id))
             .ToListAsync();
 
-
-
         var serviceToAdd = new Service
         {
             /// EF Core uses this foreign key to establish the relationship with the existing ServiceRequest.
@@ -136,50 +135,69 @@ public class ServiceController : Controller
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
-        var serviceToEdit = await _context.Services
-            .Include(s => s.Workers)
-            .FirstOrDefaultAsync(s => s.Id == id);
+        var serviceVM = await _context.Services
+            .Where(s => s.Id == id)
+            .Select(s => new ServiceEditViewModel
+            {
+                Id = s.Id,
 
-        if (serviceToEdit == null)
+                ServiceRequest = s.ServiceRequest == null
+                    ? null
+                    : new ServiceRequestSelectionDetailsViewModel
+                    {
+                        Id = s.ServiceRequest.Id,
+                        ReferenceNumber = s.ServiceRequest.ReferenceNumber,
+                        Title = s.ServiceRequest.Title
+                    },
+
+                ReferenceNumber = s.ReferenceNumber,
+                Status = s.Status,
+                DueAtUtc = s.DueAtUtc,
+
+                DurationHours = s.Duration.HasValue
+                    ? s.Duration.Value.Hours
+                    : (int?)null,
+
+                DurationMinutes = s.Duration.HasValue
+                    ? s.Duration.Value.Minutes
+                    : (int?)null,
+
+                Location = s.Location,
+                Priority = s.Priority,
+                SkillLevel = s.SkillLevel,
+                Description = s.Description,
+                Cost = s.Cost,
+
+                WorkerIds = s.Workers
+                    .Select(w => w.Id)
+                    .ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        if (serviceVM == null)
         {
             return NotFound();
         }
 
-        var assignedWorkerIds = serviceToEdit.Workers.Select(sw => sw.Id).ToList();
-        var workersAssignStatus = await _context.Workers
+        var assignedWorkerIds = serviceVM.WorkerIds;
+
+        serviceVM.Workers = await _context.Workers
             .Select(w => new ServiceReviewWorkerViewModel
             {
                 Id = w.Id,
                 Name = w.Name,
-                SkillLevel = w.SkillLevel.ToString()!,
+
+                SkillLevel = w.SkillLevel.HasValue
+                    ? w.SkillLevel.Value.ToString()
+                    : "Not set",
+
                 IsSelected = assignedWorkerIds.Contains(w.Id)
             })
             .ToListAsync();
 
-        var viewModel = new ServiceEditViewModel
-        {
-            Id = id,
-            ServiceRequest = PopulateServiceRequestDetails(serviceToEdit.ServiceRequest),
-            ReferenceNumber = serviceToEdit.ReferenceNumber,
-            Status = serviceToEdit.Status,
-            DueAtUtc = serviceToEdit.DueAtUtc,
-            Location = serviceToEdit.Location,
-            Priority = serviceToEdit.Priority,
-            WorkerIds = assignedWorkerIds,
-            Workers = workersAssignStatus,
-            SkillLevel = serviceToEdit.SkillLevel,
-            Description = serviceToEdit.Description,
-            Cost = serviceToEdit.Cost,
-        };
-
-        if (serviceToEdit.Duration != null)
-        {
-            viewModel.DurationHours = serviceToEdit.Duration.Value.Hours;
-            viewModel.DurationMinutes = serviceToEdit.Duration.Value.Minutes;
-        }
-
-        return View(viewModel);
+        return View(serviceVM);
     }
+
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -252,14 +270,34 @@ public class ServiceController : Controller
             return BadRequest();
         }
 
-        var service = await _context.Services.FindAsync(id);
-            //.Include(s => s.ServiceRequest)
-            //.Include(s => s.Workers)
-            //.FirstOrDefaultAsync(s => s.Id == id);
+        //var service = await _context.Services
+        //    .Where(s => s.Id == id)
+        //    .Select(s => new ServiceDetailsViewModel
+        //    {
+        //        Id = s.Id,
+        //        ReferenceNumber = s.ReferenceNumber,
+        //        ServiceRequest = PopulateServiceRequestDetails(s.ServiceRequest), // causes memory leak. need the method to be static
+        //        Status = s.Status,
+        //        DueAtUtc = s.DueAtUtc,
+        //        Priority = s.Priority,
+        //        Duration = s.Duration,
+        //        Location = s.Location,
+        //        SkillLevel = s.SkillLevel.HasValue
+        //            ? s.SkillLevel.Value.ToString()
+        //            : "Not set",
+        //        Description = s.Description,
+        //        Cost = s.Cost
+        //    })
+        //    .FirstOrDefaultAsync();
+
+        var service = await _context.Services
+            .Include(s => s.Workers)
+            .FirstOrDefaultAsync(s => s.Id == id);
         if (service == null)
         {
             return NotFound();
         }
+
         var viewModel = new ServiceDetailsViewModel
         {
             Id = service.Id,
@@ -270,6 +308,15 @@ public class ServiceController : Controller
             Priority = service.Priority,
             Duration = service.Duration,
             Location = service.Location,
+            Workers = service.Workers
+                .Select(w => new WorkerDetailsInServiceDetails
+                {
+                    Id = w.Id,
+                    Name = w.Name,
+                    Status = w.AvailabilityStatus.ToString(),
+                    SkillLevel = w.SkillLevel?.ToString() ?? "Not set",
+                })
+                .ToList(),
             SkillLevel = service.SkillLevel?.ToString() ?? "Not set",
             Description = service.Description,
             Cost = service.Cost
@@ -286,6 +333,7 @@ public class ServiceController : Controller
         }
 
         var service = await _context.Services
+            .AsNoTracking()
             .Include(s => s.ServiceRequest)
             .Include(s => s.Workers)
             .FirstOrDefaultAsync(s => s.Id == id);
@@ -309,33 +357,6 @@ public class ServiceController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ReviewAccepted(ServiceReviewViewModel serviceVM)
     {
-        if (!ModelState.IsValid)
-        {
-            var service1 = await _context.Services
-            .Include(s => s.ServiceRequest)
-            .Include(s => s.Workers)
-            .FirstOrDefaultAsync(s => s.Id == serviceVM.Id);
-
-            if (service1 == null)
-            {
-                return NotFound();
-            }
-            serviceVM = await PopulateServiceRequestReviewViewModel(service1);
-
-            serviceVM.Workers = await _context.Workers
-                .Where(w => w.AvailabilityStatus == AvailabilityStatus.Available)
-                .Select(w => new ServiceReviewWorkerViewModel
-                {
-                    Id = w.Id,
-                    Name = w.Name,
-                    SkillLevel = w.SkillLevel.ToString()!,
-                    IsSelected = serviceVM.WorkerIds.Contains(w.Id)
-                })
-                .ToListAsync();
-
-            return View("Review", serviceVM);
-        }
-
         var service = await _context.Services
             .Include(s => s.ServiceRequest)
             .Include(s => s.Workers)
@@ -344,6 +365,13 @@ public class ServiceController : Controller
         if (service == null)
         {
             return NotFound();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            serviceVM = await PopulateServiceRequestReviewViewModel(service);
+
+            return View("Review", serviceVM);
         }
 
         service.DueAtUtc = serviceVM.DueAtUtc;
@@ -359,6 +387,8 @@ public class ServiceController : Controller
             .ToListAsync();
 
         service.Status = ServiceStatus.Scheduled;
+
+        service.ServiceRequest?.Status = ServiceRequestStatus.Accepted;
 
         await _context.SaveChangesAsync();
 
@@ -422,8 +452,8 @@ public class ServiceController : Controller
         var serviceVM = new ServiceReviewViewModel
         {
             Id = service.Id,
-            ServiceRequest = PopulateServiceRequestDetails(service.ServiceRequest),
             ReferenceNumber = service.ReferenceNumber,
+            ServiceRequest = PopulateServiceRequestDetails(service.ServiceRequest),
             DueAtUtc = service.DueAtUtc,
             DurationHours = minutes / 60,
             DurationMinutes = minutes % 60,

@@ -8,7 +8,7 @@ namespace ServiceManagerApp.Models.ViewModels.Services.Review
     public class ServiceReviewViewModel
     {
         public int Id { get; set; }
-        public string ReferenceNumber { get; set; } = null!;
+        public string? ReferenceNumber { get; set; }
         public ServiceRequestSelectionDetailsViewModel? ServiceRequest { get; set; }
         public DateTime? DueAtUtc { get; set; }
         public int DurationHours { get; set; }

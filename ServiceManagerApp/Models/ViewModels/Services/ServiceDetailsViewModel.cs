@@ -14,7 +14,7 @@ namespace ServiceManagerApp.Models.ViewModels.Services
         public TimeSpan? Duration { get; set; }
         public ServicePriority Priority { get; set; } = ServicePriority.None;
         public string Location { get; set; } = string.Empty;
-        //public ICollection<Worker> Workers { get; set; } = [];
+        public List<WorkerDetailsInServiceDetails> Workers { get; set; } = [];
         public string SkillLevel { get; set; } = string.Empty;
 
         // assigned time | role | who assigned the worker | whether the worker accepted | completion status
