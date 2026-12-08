@@ -426,6 +426,34 @@ public class ServiceController : Controller
     }
 
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ServiceComplete(int? id)
+    {
+        if (id == null)
+            return BadRequest();
+
+        var service = await _context.Services.FindAsync(id);
+
+        if (service == null)
+            return NotFound();
+
+        service.Status = ServiceStatus.Completed;
+
+        if(service.ServiceRequestId != null)
+        {
+            var serviceRequest = await _context.ServiceRequests.FindAsync(service.ServiceRequestId);
+
+            if (serviceRequest != null)
+                serviceRequest.Status = ServiceRequestStatus.Completed;
+        }
+
+        await _context.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Index));
+    }
+
+
     private async Task<ServiceReviewViewModel> PopulateServiceRequestReviewViewModel(Service service)
     {
         var assignedWorkerIds = service.Workers

@@ -192,9 +192,15 @@
         </div>
 
 
-        <!-- Destructive action, separated from editing -->
+        <!-- Actions -->
         <div class="card-footer bg-white px-4 py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <span class="small text-muted">Service management</span>
+
+            <button type="button" class="btn btn-success"
+                    data-bs-toggle="modal" data-bs-target="#completeServiceModal">
+                Mark as completed
+            </button>
+
             <button type="button" class="btn btn-outline-danger btn-sm"
                     data-bs-toggle="modal" data-bs-target="#deleteServiceModal">
                 Delete service
@@ -221,6 +227,49 @@
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                 <form asp-action="Delete" asp-route-id="@Model.Id" method="post" asp-antiforgery="true" class="m-0">
                     <button type="submit" class="btn btn-danger">Delete service</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade"
+     id="completeServiceModal"
+     tabincex="-1"
+     aria-labelledby="completeServiceModalLabel"
+     aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <!-- Header -->
+            <div class="modal-header">
+                <h5 class="modal-title"
+                    id="completeServiceModalLabel">
+                    Mark this service as complete?
+                </h5>
+
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Close">
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="modal-body">
+                <p class="mb-0">
+                    Are you sure you want to mark this service as completed?
+                </p>
+            </div>
+
+            <!-- Footer -->
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary"
+                        data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                <form asp-action="ServiceComplete" asp-route-id="@Model.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-success">Confirm</button>
                 </form>
             </div>
         </div>
