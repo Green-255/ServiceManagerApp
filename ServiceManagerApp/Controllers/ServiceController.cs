@@ -120,7 +120,7 @@ public class ServiceController : Controller
             Workers  = workers,
             SkillLevel = newService.SkillLevel,
             Description = newService.Description,
-            Cost     = (float) newService.Cost,
+            Cost     = newService.Cost,
         };
 
         _context.Services.Add(serviceToAdd);

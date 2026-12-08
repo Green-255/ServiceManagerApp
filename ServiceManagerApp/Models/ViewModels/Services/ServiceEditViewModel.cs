@@ -20,6 +20,6 @@ namespace ServiceManagerApp.Models.ViewModels.Services
         public SkillLevel? SkillLevel { get; set; }
         //[Required(ErrorMessage = "Service needs a thourough description.")]
         public string Description { get; set; } = string.Empty;
-        public float Cost { get; set; } = 0.0f;
+        public decimal Cost { get; set; } = decimal.Zero;
     }
 }

@@ -20,7 +20,7 @@ namespace ServiceManagerApp.Models.Entities
 
         // assigned time | role | who assigned the worker | whether the worker accepted | completion status
         //public ICollection<ServiceAssignment> Assignments { get; set; } = [];
-        public float Cost { get; set; } = 0.0f;
+        public decimal Cost { get; set; } = 0;
 
     }
 }
