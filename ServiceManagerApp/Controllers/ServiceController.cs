@@ -292,6 +292,7 @@ public class ServiceController : Controller
 
         var service = await _context.Services
             .Include(s => s.Workers)
+            .Include(s => s.ServiceRequest)
             .FirstOrDefaultAsync(s => s.Id == id);
         if (service == null)
         {

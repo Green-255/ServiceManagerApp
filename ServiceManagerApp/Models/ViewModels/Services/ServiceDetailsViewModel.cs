@@ -5,8 +5,6 @@ namespace ServiceManagerApp.Models.ViewModels.Services
     public class ServiceDetailsViewModel
     {
         public int Id { get; set; }
-        //public int? ServiceRequestId { get; set; }
-        //public ServiceRequest? ServiceRequest { get; set; }
         public string ReferenceNumber { get; set; } = string.Empty;
         public ServiceRequestSelectionDetailsViewModel? ServiceRequest { get; set; }
         public ServiceStatus Status { get; set; }
