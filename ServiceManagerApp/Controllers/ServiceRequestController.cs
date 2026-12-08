@@ -107,6 +107,7 @@ public class ServiceRequestController : Controller
             DueAtUtc       = newRequest.RequestedDueUtc,
             //Duration = 
             //Location = 
+            Title = newRequest.Title,
             Description = newRequest.Description
         };
 

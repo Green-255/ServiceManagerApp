@@ -17,6 +17,7 @@ namespace ServiceManagerApp.Models.ViewModels.Services
 
         // assigned time | role | who assigned the worker | whether the worker accepted | completion status
         //public ICollection<ServiceAssignment> Assignments { get; set; } = [];
+        public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public decimal Cost { get; set; } = decimal.Zero;
     }

@@ -23,6 +23,7 @@ namespace ServiceManagerApp.Models.ViewModels.Services.Review
 
         //[Required(ErrorMessage = "Service needs a thourough description.")]
         //[StringLength(300, MinimumLength = 2)]
+        public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public decimal Cost { get; set; } = decimal.Zero;
     }

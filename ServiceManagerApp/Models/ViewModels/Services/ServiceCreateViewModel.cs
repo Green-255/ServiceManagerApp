@@ -18,6 +18,7 @@ namespace ServiceManagerApp.Models.ViewModels.Services
         public int? DurationMinutes { get; set; }
         public ServicePriority Priority { get; set; } = ServicePriority.None;
         public string Location { get; set; } = null!;
+        public string? Title { get; set; }
 
         [Required(ErrorMessage = "Service needs a thourough description.")]
         [StringLength(300, MinimumLength = 2)]

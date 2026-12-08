@@ -5,6 +5,7 @@ namespace ServiceManagerApp.Models.Entities
     public class Service
     {
         public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
         public int? ServiceRequestId { get; set; }
         public ServiceRequest? ServiceRequest { get; set; }
         public string ReferenceNumber { get; set; } = string.Empty;
