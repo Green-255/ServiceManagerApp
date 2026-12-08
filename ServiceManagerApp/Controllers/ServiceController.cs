@@ -40,6 +40,7 @@ public class ServiceController : Controller
             .Select(s => new ServiceIndexListViewModel
             {
                 Id = s.Id,
+                Title = s.Title,
                 ServiceRequest = s.ServiceRequest!,
                 ReferenceNumber = s.ReferenceNumber,
                 Status = s.Status,
@@ -119,8 +120,9 @@ public class ServiceController : Controller
             Priority = newService.Priority,
             Workers  = workers,
             SkillLevel = newService.SkillLevel,
+            Title = newService.Title ?? TextHelper.GenerateTitleFromDescription(newService.Description),
             Description = newService.Description,
-            Cost     = (float) newService.Cost,
+            Cost     = newService.Cost,
         };
 
         _context.Services.Add(serviceToAdd);
@@ -131,6 +133,7 @@ public class ServiceController : Controller
 
         return RedirectToAction(nameof(Index));
     }
+
 
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
@@ -165,6 +168,7 @@ public class ServiceController : Controller
                 Location = s.Location,
                 Priority = s.Priority,
                 SkillLevel = s.SkillLevel,
+                Title = s.Title,
                 Description = s.Description,
                 Cost = s.Cost,
 
@@ -233,6 +237,7 @@ public class ServiceController : Controller
         serviceToUpdate.Location = serviceEdited.Location;
         serviceToUpdate.Workers = workers;
         serviceToUpdate.SkillLevel = serviceEdited.SkillLevel;
+        serviceToUpdate.Title = serviceEdited.Title;
         serviceToUpdate.Description = serviceEdited.Description;
         serviceToUpdate.Cost = serviceEdited.Cost;
 
@@ -292,6 +297,7 @@ public class ServiceController : Controller
 
         var service = await _context.Services
             .Include(s => s.Workers)
+            .Include(s => s.ServiceRequest)
             .FirstOrDefaultAsync(s => s.Id == id);
         if (service == null)
         {
@@ -318,6 +324,7 @@ public class ServiceController : Controller
                 })
                 .ToList(),
             SkillLevel = service.SkillLevel?.ToString() ?? "Not set",
+            Title = service.Title,
             Description = service.Description,
             Cost = service.Cost
         };
@@ -379,6 +386,7 @@ public class ServiceController : Controller
         service.Duration = DateTimeHelper.CalculateDuration(serviceVM.DurationHours, serviceVM.DurationMinutes);
         service.Location = serviceVM.Location;
         service.SkillLevel = serviceVM.SkillLevel;
+        service.Title = serviceVM.Title;
         service.Description = serviceVM.Description;
         service.Cost = serviceVM.Cost;
 
@@ -426,6 +434,34 @@ public class ServiceController : Controller
     }
 
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ServiceComplete(int? id)
+    {
+        if (id == null)
+            return BadRequest();
+
+        var service = await _context.Services.FindAsync(id);
+
+        if (service == null)
+            return NotFound();
+
+        service.Status = ServiceStatus.Completed;
+
+        if(service.ServiceRequestId != null)
+        {
+            var serviceRequest = await _context.ServiceRequests.FindAsync(service.ServiceRequestId);
+
+            if (serviceRequest != null)
+                serviceRequest.Status = ServiceRequestStatus.Completed;
+        }
+
+        await _context.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Index));
+    }
+
+
     private async Task<ServiceReviewViewModel> PopulateServiceRequestReviewViewModel(Service service)
     {
         var assignedWorkerIds = service.Workers
@@ -461,6 +497,7 @@ public class ServiceController : Controller
             Location = service.Location,
             Workers = workersAvailable,
             SkillLevel = service.SkillLevel,
+            Title = service.Title,
             Description = service.Description,
             Cost = service.Cost,
         };

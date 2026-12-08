@@ -5,6 +5,7 @@ namespace ServiceManagerApp.Models.Entities
     public class Service
     {
         public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
         public int? ServiceRequestId { get; set; }
         public ServiceRequest? ServiceRequest { get; set; }
         public string ReferenceNumber { get; set; } = string.Empty;
@@ -20,7 +21,7 @@ namespace ServiceManagerApp.Models.Entities
 
         // assigned time | role | who assigned the worker | whether the worker accepted | completion status
         //public ICollection<ServiceAssignment> Assignments { get; set; } = [];
-        public float Cost { get; set; } = 0.0f;
+        public decimal Cost { get; set; } = 0;
 
     }
 }
