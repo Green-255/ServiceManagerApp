@@ -59,9 +59,16 @@
             </div>
         </div>
 
-        <!-- Description -->
+
+        <!-- Title and Description -->
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body p-4">
+                <!-- Title -->
+                <div class="mb-3">
+                    <span class="text-muted small">Service title</span>
+                    <h2 class="h4 fw-semibold mb-0 mt-1">@Model.Title</h2>
+                </div>
+                <!-- Description -->
                 <h2 class="h5 mb-0">Description</h2>
                 @if (string.IsNullOrWhiteSpace(Model.Description))
                 {

@@ -22,9 +22,24 @@
 
         <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
 
+
         <!-- Description -->
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body p-4">
+                <!-- Title -->
+                <div class="mb-3">
+                    <label asp-for="Title" class="form-label fw-semibold">
+                        Service title
+                    </label>
+
+                    <input asp-for="Title"
+                           class="form-control"
+                           placeholder="Enter a descriptive service title" />
+
+                    <span asp-validation-for="Title"
+                          class="text-danger small"></span>
+                </div>
+                <!-- Description -->
                 <label asp-for="Description" class="form-label fw-semibold">Description</label>
                 <textarea asp-for="Description" class="form-control" rows="3"
                           placeholder="Fully discribe the service needed, instructions and useful details"></textarea>
