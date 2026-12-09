@@ -100,6 +100,7 @@ public class ServiceController : Controller
     {
         if (!ModelState.IsValid)
         {
+            TempData["Error"] = "Please correct the highlighted fields.";
             return View(newService);
         }
 
@@ -130,6 +131,8 @@ public class ServiceController : Controller
 
         serviceToAdd.ReferenceNumber = ReferenceNumberGenerator.Generate("WO", serviceToAdd.Id);
         await _context.SaveChangesAsync();
+
+        TempData["Success"] = $"Service {serviceToAdd.ReferenceNumber} was created successfully.";
 
         return RedirectToAction(nameof(Index));
     }
@@ -209,6 +212,7 @@ public class ServiceController : Controller
     {
         if (!ModelState.IsValid)
         {
+            TempData["Error"] = "Please correct the highlighted fields.";
             return View(serviceEdited);
         }
 
@@ -218,6 +222,7 @@ public class ServiceController : Controller
 
         if (serviceToUpdate == null)
         {
+            TempData["Error"] = "Service update was unsuccessful. Please try again.";
             return NotFound();
         }
 
@@ -243,6 +248,8 @@ public class ServiceController : Controller
 
         await _context.SaveChangesAsync();
 
+        TempData["Success"] = $"Service {serviceToUpdate.ReferenceNumber} was updated successfully.";
+
         return RedirectToAction(nameof(Details), new {id = serviceToUpdate.Id});
     }
 
@@ -252,17 +259,21 @@ public class ServiceController : Controller
     {
         if(id == null)
         {
+            TempData["Error"] = "Not found.";
             return BadRequest();
         }
 
         var serviceToRemove = await _context.Services.FindAsync(id);
         if(serviceToRemove == null)
         {
+            TempData["Error"] = "Not found.";
             return NotFound();
         }
 
         _context.Services.Remove(serviceToRemove);
         await _context.SaveChangesAsync();
+
+        TempData["Warning"] = $"Service {serviceToRemove.ReferenceNumber} was deleted successfully.";
 
         return RedirectToAction(nameof(Index));
     }
@@ -371,13 +382,14 @@ public class ServiceController : Controller
 
         if (service == null)
         {
+            TempData["Error"] = "Not found.";
             return NotFound();
         }
 
         if (!ModelState.IsValid)
         {
             serviceVM = await PopulateServiceRequestReviewViewModel(service);
-
+            TempData["Error"] = "Please correct the highlighted fields.";
             return View("Review", serviceVM);
         }
 
@@ -400,6 +412,8 @@ public class ServiceController : Controller
 
         await _context.SaveChangesAsync();
 
+        TempData["Success"] = $"Service {service.ReferenceNumber} was accepted successfully.";
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -409,6 +423,7 @@ public class ServiceController : Controller
     {
         if (id == null)
         {
+            TempData["Error"] = "Not found.";
             return BadRequest();
         }
 
@@ -418,6 +433,7 @@ public class ServiceController : Controller
 
         if (serviceToReject == null)
         {
+            TempData["Error"] = "Not found.";
             return NotFound();
         }
 
@@ -429,7 +445,9 @@ public class ServiceController : Controller
         }
 
         await _context.SaveChangesAsync();
-    
+
+        TempData["Warning"] = $"Service {serviceToReject.ReferenceNumber} was rejected.";
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -439,12 +457,25 @@ public class ServiceController : Controller
     public async Task<IActionResult> ServiceComplete(int? id)
     {
         if (id == null)
+        {
+            TempData["Error"] = "Not found.";
             return BadRequest();
+        }
 
         var service = await _context.Services.FindAsync(id);
 
         if (service == null)
+        {
+            TempData["Error"] = "Not found.";
             return NotFound();
+        }
+
+        if (service.Status == ServiceStatus.Completed)
+        {
+            TempData["Warning"] = "This service has already been completed.";
+
+            return RedirectToAction(nameof(Details), new { id = service.Id });
+        }
 
         service.Status = ServiceStatus.Completed;
 
@@ -457,6 +488,8 @@ public class ServiceController : Controller
         }
 
         await _context.SaveChangesAsync();
+
+        TempData["Success"] = $"Service {service.ReferenceNumber} was marked as completed.";
 
         return RedirectToAction(nameof(Index));
     }
