@@ -34,7 +34,8 @@ public class ServiceController : Controller
     {
         var services = await _context.Services
             .AsNoTracking()
-            .OrderBy(s => s.Status == ServiceStatus.Cancelled)
+            .OrderBy(s => s.Status == ServiceStatus.Completed)
+            .ThenBy(s => s.Status == ServiceStatus.Cancelled)
             .ThenByDescending(s => s.Priority)
             .ThenBy(s => s.DueAtUtc)
             .Select(s => new ServiceIndexListViewModel
