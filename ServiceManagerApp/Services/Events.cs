@@ -30,7 +30,7 @@ namespace ServiceManagerApp.Services
             await _context.SaveChangesAsync();
         }
 
-        public async void ServiceLinkedToCompletedRequestEvent (int requestId)
+        public async void ServiceLinkedToCompletedRequestEvent(int requestId)
         {
             var serviceRequest = await _context.ServiceRequests.FindAsync(requestId);
 
@@ -38,6 +38,8 @@ namespace ServiceManagerApp.Services
                 return;
 
             serviceRequest?.Status = ServiceRequestStatus.Accepted;
+
+            await _context.SaveChangesAsync();
         }
     }
 }

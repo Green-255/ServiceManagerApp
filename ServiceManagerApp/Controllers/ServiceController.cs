@@ -107,6 +107,18 @@ public class ServiceController : Controller
             return View(newService);
         }
 
+        int? requestId;
+
+        if (newService.ServiceRequestId != null)
+        {
+            requestId = newService.ServiceRequestId;
+            _events.ServiceLinkedToCompletedRequestEvent(requestId.Value);
+        }
+        else
+        {
+            requestId = null;
+        }
+
         var workers = await _context.Workers
             .Where(w => newService.WorkerIds.Contains(w.Id))
             .ToListAsync();
@@ -115,7 +127,7 @@ public class ServiceController : Controller
         {
             /// EF Core uses this foreign key to establish the relationship with the existing ServiceRequest.
             /// There is no need to retrieve the entire entity simply to establish the relationship.
-            ServiceRequestId = newService.ServiceRequestId,
+            ServiceRequestId = requestId,
 
             Status = ServiceStatus.Draft,
             DueAtUtc = newService.DueAtUtc,
@@ -229,13 +241,20 @@ public class ServiceController : Controller
             return NotFound();
         }
 
+        if (serviceEdited.ServiceRequest != null)
+        {
+            serviceToUpdate.ServiceRequestId = serviceEdited.ServiceRequest.Id;
+            _events.ServiceLinkedToCompletedRequestEvent(serviceEdited.ServiceRequest.Id);
+        }
+        else
+        {
+
+            serviceToUpdate.ServiceRequest = null;
+        }
+
         var workers = await _context.Workers
             .Where(w => serviceEdited.WorkerIds.Contains(w.Id))
             .ToListAsync();
-
-        serviceToUpdate.ServiceRequest = serviceEdited.ServiceRequest == null
-            ? null
-            : await _context.ServiceRequests.FindAsync(serviceEdited.ServiceRequest.Id);
 
         serviceToUpdate.Status = serviceEdited.Status;
         serviceToUpdate.DueAtUtc = serviceEdited.DueAtUtc;
@@ -411,7 +430,11 @@ public class ServiceController : Controller
 
         service.Status = ServiceStatus.Scheduled;
 
-        service.ServiceRequest?.Status = ServiceRequestStatus.Accepted;
+        if (serviceVM.ServiceRequest != null)
+        {
+            service.ServiceRequestId = serviceVM.ServiceRequest.Id;
+            _events.ServiceLinkedToCompletedRequestEvent(serviceVM.ServiceRequest.Id);
+        }
 
         await _context.SaveChangesAsync();
 
