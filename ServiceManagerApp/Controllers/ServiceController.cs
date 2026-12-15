@@ -17,16 +17,18 @@ public class ServiceController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly LookupService _lookup;
+    private readonly Events _events;
     private static readonly ServiceStatus[] UnreviewedStatuses =
         {
             ServiceStatus.NeedsReview,
             ServiceStatus.Draft,
         };
 
-    public ServiceController(ApplicationDbContext context, LookupService lookup)
+    public ServiceController(ApplicationDbContext context, LookupService lookup, Events events)
     {
         _context = context;
         _lookup = lookup;
+        _events = events;
     }
 
     [HttpGet]
@@ -479,16 +481,10 @@ public class ServiceController : Controller
         }
 
         service.Status = ServiceStatus.Completed;
+        await _context.SaveChangesAsync();
 
         if(service.ServiceRequestId != null)
-        {
-            var serviceRequest = await _context.ServiceRequests.FindAsync(service.ServiceRequestId);
-
-            if (serviceRequest != null)
-                serviceRequest.Status = ServiceRequestStatus.Completed;
-        }
-
-        await _context.SaveChangesAsync();
+            _events.ServiceCompletedEvent(service.ServiceRequestId.Value);
 
         TempData["Success"] = $"Service {service.ReferenceNumber} was marked as completed.";
 
