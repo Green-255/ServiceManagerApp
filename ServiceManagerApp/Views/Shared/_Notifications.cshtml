@@ -1,0 +1,32 @@
+﻿@{
+    var notifications = new[]
+    {
+        (Key: "Success", CssClass: "success", Icon: "bi-check-circle-fill"),
+        (Key: "Error", CssClass: "danger", Icon: "bi-x-circle-fill"),
+        (Key: "Warning", CssClass: "warning", Icon: "bi-exclamation-triangle-fill"),
+        (Key: "Info", CssClass: "info", Icon: "bi-info-circle-fill")
+    };
+}
+
+@foreach (var notification in notifications)
+{
+    if (TempData[notification.Key] is string message)
+    {
+        <div class="alert alert-@notification.CssClass
+            alert-dismissible fade show shadow-sm"
+             role="alert">
+
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi @notification.Icon fs-5"></i>
+
+                <span>@message</span>
+            </div>
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close">
+            </button>
+        </div>
+    }
+}

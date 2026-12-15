@@ -98,7 +98,7 @@
                                 var role = string.IsNullOrWhiteSpace(worker.JobRoleName)
                                     ? "Not assigned"
                                     : worker.JobRoleName;
-                                var searchText = $"{worker.Name} {worker.ReferenceNumber} {role} {ReadableLabel(worker.SkillLevel.ToString())} {ReadableLabel(status)}";
+                                var searchText = $"{worker.Name} {worker.ReferenceNumber} {role} {ReadableLabel(status)}"; // {"skiloLygis"} {ReadableLabel(worker.SkillLevel.ToString())}
 
                                 <tr data-search="@searchText" data-availability="@status">
                                     <th scope="row" class="ps-4 py-3 fw-semibold">
@@ -118,7 +118,11 @@
                                             @worker.JobRoleName
                                         }
                                     </td>
-                                    <td class="py-3">@ReadableLabel(worker.SkillLevel.ToString())</td>
+                                    <td class="py-3">
+                                        @(string.IsNullOrWhiteSpace(worker.SkillLevel)
+                                        ? "Skill not set" 
+                                        : @ReadableLabel(worker.SkillLevel))
+                                    </td>
                                     <td class="py-3">
                                         <span class="badge rounded-pill fw-semibold @AvailabilityBadgeClass(status)">
                                             @ReadableLabel(status)
