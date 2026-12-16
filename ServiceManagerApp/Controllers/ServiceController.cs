@@ -507,7 +507,7 @@ public class ServiceController : Controller
         await _context.SaveChangesAsync();
 
         if(service.ServiceRequestId != null)
-            _events.ServiceCompletedEvent(service.ServiceRequestId.Value);
+            await _events.UpdateServiceRequestStatusAsync(service.ServiceRequestId.Value);
 
         TempData["Success"] = $"Service {service.ReferenceNumber} was marked as completed.";
 

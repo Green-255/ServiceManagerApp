@@ -14,18 +14,23 @@ namespace ServiceManagerApp.Services
             _context = context;
         }
 
-        public async void ServiceCompletedEvent (int requestId)
+        public async Task UpdateServiceRequestStatusAsync(int requestId)
         {
             bool containsIncomplete = await _context.Services
-                .Where(s => s.ServiceRequestId == requestId)
-                .AnyAsync(s => s.Status != ServiceStatus.Completed);
+                .AnyAsync(s =>
+                    s.ServiceRequestId == requestId
+                    && s.Status != ServiceStatus.Completed
+                );
 
             if (containsIncomplete)
                 return;
 
             var serviceRequest = await _context.ServiceRequests.FindAsync(requestId);
 
-            serviceRequest?.Status = ServiceRequestStatus.Completed;
+            if (serviceRequest == null)
+                return;
+
+            serviceRequest.Status = ServiceRequestStatus.Completed;
 
             await _context.SaveChangesAsync();
         }
