@@ -14,12 +14,14 @@ namespace ServiceManagerApp.Services
             _context = context;
         }
 
-        public async Task UpdateServiceRequestStatusAsync(int requestId)
+
+        public async Task UpdateServiceRequestStatusAsync (int requestId)
         {
             bool containsIncomplete = await _context.Services
                 .AnyAsync(s =>
                     s.ServiceRequestId == requestId
                     && s.Status != ServiceStatus.Completed
+                    && s.Status != ServiceStatus.Cancelled
                 );
 
             if (containsIncomplete)
@@ -35,11 +37,35 @@ namespace ServiceManagerApp.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task ServiceLinkedToCompletedRequestEvent(int requestId)
+
+        public async Task UpdateServiceRequestWhenRejecting (int requestId)
+        {
+            var services = await _context.Services
+                .Where(s => s.ServiceRequestId == requestId)
+                .ToListAsync();
+
+            if(services.Count == 1 || services.All(s => s.Status == ServiceStatus.Cancelled))
+            {
+                var serviceRequest = await _context.ServiceRequests.FindAsync(requestId);
+
+                if (serviceRequest == null)
+                    return;
+
+                serviceRequest.Status = ServiceRequestStatus.Rejected;
+                await _context.SaveChangesAsync();
+            }
+            else
+            {
+                await UpdateServiceRequestStatusAsync(requestId);
+            }
+        }
+
+
+        public async Task ServiceLinkedToCompletedRequestEvent (int requestId)
         {
             var serviceRequest = await _context.ServiceRequests.FindAsync(requestId);
 
-            if (serviceRequest?.Status != ServiceRequestStatus.Completed)
+            if (serviceRequest?.Status != ServiceRequestStatus.Completed && serviceRequest?.Status != ServiceRequestStatus.Rejected)
                 return;
 
             serviceRequest?.Status = ServiceRequestStatus.Accepted;

@@ -464,13 +464,12 @@ public class ServiceController : Controller
         }
 
         serviceToReject.Status = ServiceStatus.Cancelled;
+        await _context.SaveChangesAsync();
 
         if(serviceToReject.ServiceRequest != null)
         {
-            serviceToReject.ServiceRequest.Status = ServiceRequestStatus.Rejected;
+            await _events.UpdateServiceRequestWhenRejecting(serviceToReject.ServiceRequest.Id);
         }
-
-        await _context.SaveChangesAsync();
 
         TempData["Warning"] = $"Service {serviceToReject.ReferenceNumber} was rejected.";
 
