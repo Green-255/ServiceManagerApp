@@ -20,6 +20,7 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options => options.SignIn.R
 builder.Services.AddControllersWithViews();
 
 builder.Services.AddScoped<LookupService>();
+builder.Services.AddScoped<Events>();
 
 var app = builder.Build();
 

@@ -17,16 +17,18 @@ public class ServiceController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly LookupService _lookup;
+    private readonly Events _events;
     private static readonly ServiceStatus[] UnreviewedStatuses =
         {
             ServiceStatus.NeedsReview,
             ServiceStatus.Draft,
         };
 
-    public ServiceController(ApplicationDbContext context, LookupService lookup)
+    public ServiceController(ApplicationDbContext context, LookupService lookup, Events events)
     {
         _context = context;
         _lookup = lookup;
+        _events = events;
     }
 
     [HttpGet]
@@ -34,7 +36,8 @@ public class ServiceController : Controller
     {
         var services = await _context.Services
             .AsNoTracking()
-            .OrderBy(s => s.Status == ServiceStatus.Cancelled)
+            .OrderBy(s => s.Status == ServiceStatus.Completed)
+            .ThenBy(s => s.Status == ServiceStatus.Cancelled)
             .ThenByDescending(s => s.Priority)
             .ThenBy(s => s.DueAtUtc)
             .Select(s => new ServiceIndexListViewModel
@@ -104,6 +107,18 @@ public class ServiceController : Controller
             return View(newService);
         }
 
+        int? requestId;
+
+        if (newService.ServiceRequestId != null)
+        {
+            requestId = newService.ServiceRequestId;
+            await _events.ServiceLinkedToCompletedRequestEvent(requestId.Value);
+        }
+        else
+        {
+            requestId = null;
+        }
+
         var workers = await _context.Workers
             .Where(w => newService.WorkerIds.Contains(w.Id))
             .ToListAsync();
@@ -112,7 +127,7 @@ public class ServiceController : Controller
         {
             /// EF Core uses this foreign key to establish the relationship with the existing ServiceRequest.
             /// There is no need to retrieve the entire entity simply to establish the relationship.
-            ServiceRequestId = newService.ServiceRequestId,
+            ServiceRequestId = requestId,
 
             Status = ServiceStatus.Draft,
             DueAtUtc = newService.DueAtUtc,
@@ -226,13 +241,20 @@ public class ServiceController : Controller
             return NotFound();
         }
 
+        if (serviceEdited.ServiceRequest != null)
+        {
+            serviceToUpdate.ServiceRequestId = serviceEdited.ServiceRequest.Id;
+            await _events.ServiceLinkedToCompletedRequestEvent(serviceEdited.ServiceRequest.Id);
+        }
+        else
+        {
+
+            serviceToUpdate.ServiceRequest = null;
+        }
+
         var workers = await _context.Workers
             .Where(w => serviceEdited.WorkerIds.Contains(w.Id))
             .ToListAsync();
-
-        serviceToUpdate.ServiceRequest = serviceEdited.ServiceRequest == null
-            ? null
-            : await _context.ServiceRequests.FindAsync(serviceEdited.ServiceRequest.Id);
 
         serviceToUpdate.Status = serviceEdited.Status;
         serviceToUpdate.DueAtUtc = serviceEdited.DueAtUtc;
@@ -263,17 +285,20 @@ public class ServiceController : Controller
             return BadRequest();
         }
 
-        var serviceToRemove = await _context.Services.FindAsync(id);
-        if(serviceToRemove == null)
+        var service = await _context.Services.FindAsync(id);
+        if(service == null)
         {
             TempData["Error"] = "Not found.";
             return NotFound();
         }
 
-        _context.Services.Remove(serviceToRemove);
+        _context.Services.Remove(service);
         await _context.SaveChangesAsync();
 
-        TempData["Warning"] = $"Service {serviceToRemove.ReferenceNumber} was deleted successfully.";
+        if(service.ServiceRequestId != null)
+            await _events.UpdateServiceRequestWhenDeletingService(service.ServiceRequestId.Value);
+
+        TempData["Warning"] = $"Service {service.ReferenceNumber} was deleted successfully.";
 
         return RedirectToAction(nameof(Index));
     }
@@ -407,10 +432,14 @@ public class ServiceController : Controller
             .ToListAsync();
 
         service.Status = ServiceStatus.Scheduled;
-
-        service.ServiceRequest?.Status = ServiceRequestStatus.Accepted;
-
         await _context.SaveChangesAsync();
+
+        if (serviceVM.ServiceRequest != null)
+        {
+            service.ServiceRequestId = serviceVM.ServiceRequest.Id;
+            await _events.ServiceLinkedToCompletedRequestEvent(serviceVM.ServiceRequest.Id);
+        }
+
 
         TempData["Success"] = $"Service {service.ReferenceNumber} was accepted successfully.";
 
@@ -438,13 +467,12 @@ public class ServiceController : Controller
         }
 
         serviceToReject.Status = ServiceStatus.Cancelled;
+        await _context.SaveChangesAsync();
 
         if(serviceToReject.ServiceRequest != null)
         {
-            serviceToReject.ServiceRequest.Status = ServiceRequestStatus.Rejected;
+            await _events.UpdateServiceRequestWhenRejectingService(serviceToReject.ServiceRequest.Id);
         }
-
-        await _context.SaveChangesAsync();
 
         TempData["Warning"] = $"Service {serviceToReject.ReferenceNumber} was rejected.";
 
@@ -478,16 +506,10 @@ public class ServiceController : Controller
         }
 
         service.Status = ServiceStatus.Completed;
+        await _context.SaveChangesAsync();
 
         if(service.ServiceRequestId != null)
-        {
-            var serviceRequest = await _context.ServiceRequests.FindAsync(service.ServiceRequestId);
-
-            if (serviceRequest != null)
-                serviceRequest.Status = ServiceRequestStatus.Completed;
-        }
-
-        await _context.SaveChangesAsync();
+            await _events.UpdateServiceRequestStatusAsync(service.ServiceRequestId.Value);
 
         TempData["Success"] = $"Service {service.ReferenceNumber} was marked as completed.";
 
