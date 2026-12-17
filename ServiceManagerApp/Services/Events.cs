@@ -38,13 +38,35 @@ namespace ServiceManagerApp.Services
         }
 
 
-        public async Task UpdateServiceRequestWhenRejecting (int requestId)
+        public async Task UpdateServiceRequestWhenRejectingService (int requestId)
         {
             var services = await _context.Services
                 .Where(s => s.ServiceRequestId == requestId)
                 .ToListAsync();
 
             if(services.Count == 1 || services.All(s => s.Status == ServiceStatus.Cancelled))
+            {
+                var serviceRequest = await _context.ServiceRequests.FindAsync(requestId);
+
+                if (serviceRequest == null)
+                    return;
+
+                serviceRequest.Status = ServiceRequestStatus.Rejected;
+                await _context.SaveChangesAsync();
+            }
+            else
+            {
+                await UpdateServiceRequestStatusAsync(requestId);
+            }
+        }
+
+        public async Task UpdateServiceRequestWhenDeletingService (int requestId)
+        {
+            var services = await _context.Services
+                .Where(s => s.ServiceRequestId == requestId)
+                .ToListAsync();
+
+            if (services.Count == 0 || services.All(s => s.Status == ServiceStatus.Cancelled))
             {
                 var serviceRequest = await _context.ServiceRequests.FindAsync(requestId);
 

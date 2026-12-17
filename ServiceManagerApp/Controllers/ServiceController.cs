@@ -285,17 +285,20 @@ public class ServiceController : Controller
             return BadRequest();
         }
 
-        var serviceToRemove = await _context.Services.FindAsync(id);
-        if(serviceToRemove == null)
+        var service = await _context.Services.FindAsync(id);
+        if(service == null)
         {
             TempData["Error"] = "Not found.";
             return NotFound();
         }
 
-        _context.Services.Remove(serviceToRemove);
+        _context.Services.Remove(service);
         await _context.SaveChangesAsync();
 
-        TempData["Warning"] = $"Service {serviceToRemove.ReferenceNumber} was deleted successfully.";
+        if(service.ServiceRequestId != null)
+            await _events.UpdateServiceRequestWhenDeletingService(service.ServiceRequestId.Value);
+
+        TempData["Warning"] = $"Service {service.ReferenceNumber} was deleted successfully.";
 
         return RedirectToAction(nameof(Index));
     }
@@ -468,7 +471,7 @@ public class ServiceController : Controller
 
         if(serviceToReject.ServiceRequest != null)
         {
-            await _events.UpdateServiceRequestWhenRejecting(serviceToReject.ServiceRequest.Id);
+            await _events.UpdateServiceRequestWhenRejectingService(serviceToReject.ServiceRequest.Id);
         }
 
         TempData["Warning"] = $"Service {serviceToReject.ReferenceNumber} was rejected.";
