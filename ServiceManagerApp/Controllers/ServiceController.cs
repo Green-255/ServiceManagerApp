@@ -112,7 +112,7 @@ public class ServiceController : Controller
         if (newService.ServiceRequestId != null)
         {
             requestId = newService.ServiceRequestId;
-            _events.ServiceLinkedToCompletedRequestEvent(requestId.Value);
+            await _events.ServiceLinkedToCompletedRequestEvent(requestId.Value);
         }
         else
         {
@@ -244,7 +244,7 @@ public class ServiceController : Controller
         if (serviceEdited.ServiceRequest != null)
         {
             serviceToUpdate.ServiceRequestId = serviceEdited.ServiceRequest.Id;
-            _events.ServiceLinkedToCompletedRequestEvent(serviceEdited.ServiceRequest.Id);
+            await _events.ServiceLinkedToCompletedRequestEvent(serviceEdited.ServiceRequest.Id);
         }
         else
         {
@@ -429,14 +429,14 @@ public class ServiceController : Controller
             .ToListAsync();
 
         service.Status = ServiceStatus.Scheduled;
+        await _context.SaveChangesAsync();
 
         if (serviceVM.ServiceRequest != null)
         {
             service.ServiceRequestId = serviceVM.ServiceRequest.Id;
-            _events.ServiceLinkedToCompletedRequestEvent(serviceVM.ServiceRequest.Id);
+            await _events.ServiceLinkedToCompletedRequestEvent(serviceVM.ServiceRequest.Id);
         }
 
-        await _context.SaveChangesAsync();
 
         TempData["Success"] = $"Service {service.ReferenceNumber} was accepted successfully.";
 

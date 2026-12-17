@@ -35,7 +35,7 @@ namespace ServiceManagerApp.Services
             await _context.SaveChangesAsync();
         }
 
-        public async void ServiceLinkedToCompletedRequestEvent(int requestId)
+        public async Task ServiceLinkedToCompletedRequestEvent(int requestId)
         {
             var serviceRequest = await _context.ServiceRequests.FindAsync(requestId);
 
