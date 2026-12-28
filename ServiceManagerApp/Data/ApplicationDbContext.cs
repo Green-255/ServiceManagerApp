@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using ServiceManagerApp.Data.Seeding;
 
 using ServiceManagerApp.Models.Entities;
 
@@ -33,6 +34,8 @@ namespace ServiceManagerApp.Data
                 .WithOne()
                 .HasForeignKey<Worker>(w => w.ApplicationUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+
+            DatabaseSeeder.Seed(builder);
         }
     }
 
