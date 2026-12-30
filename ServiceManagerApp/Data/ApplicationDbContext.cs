@@ -34,8 +34,6 @@ namespace ServiceManagerApp.Data
                 .WithOne()
                 .HasForeignKey<Worker>(w => w.ApplicationUserId)
                 .OnDelete(DeleteBehavior.SetNull);
-
-            DatabaseSeeder.Seed(builder);
         }
     }
 
