@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ServiceManagerApp.Data;
+using ServiceManagerApp.Data.Seeding;
 using ServiceManagerApp.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,8 +9,22 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
+//builder.Services.AddDbContext<ApplicationDbContext>(options =>
+//    options.UseSqlServer(connectionString));
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+{
+    options.UseSqlServer(connectionString);
+
+    if (builder.Environment.IsDevelopment())
+    {
+        options
+            .UseSeeding((context, _) =>
+                DatabaseSeeder.Seed(context))
+            .UseAsyncSeeding((context, _, ct) =>
+                DatabaseSeeder.SeedAsync(context, ct));
+    }
+});
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
