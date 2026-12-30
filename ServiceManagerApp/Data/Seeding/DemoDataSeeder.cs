@@ -1,116 +1,228 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 using ServiceManagerApp.Models.Entities;
-using ServiceManagerApp.Models.Enums;
 
 namespace ServiceManagerApp.Data.Seeding;
 
 public static class DemoDataSeeder
 {
-    public const string WorkerReference = "WIT-DEMO-000001";
-    public const string RequestReference = "REQ-DEMO-000001";
-    public const string ServiceReference = "WO-DEMO-000001";
-
-    public const string WorkerEmail = "worker@demo.example";
-
-    public static void Seed(DbContext context)
+    public static async Task SeedAsync(
+        IServiceProvider services,
+        string password)
     {
-        var department = context.Set<Department>()
-            .Include(d => d.JobRoles)
-            .Single(d => d.Name == "Maintenance");
+        var context = services
+            .GetRequiredService<ApplicationDbContext>();
 
-        var worker = context.Set<Worker>()
-            .FirstOrDefault(w => w.ReferenceNumber == WorkerReference);
+        var userManager = services
+            .GetRequiredService<UserManager<ApplicationUser>>();
 
-        var request = context.Set<ServiceRequest>()
-            .FirstOrDefault(r => r.ReferenceNumber == RequestReference);
+        var departments = new Dictionary<string, Department>();
+        var jobRoles = new Dictionary<(string, string), JobRole>();
+        var accounts = new Dictionary<string, ApplicationUser>();
+        var requests = new Dictionary<string, ServiceRequest>();
+        var serviceRecords = new Dictionary<string, Service>();
+        var workers = new Dictionary<string, Worker>();
 
-        var service = context.Set<Service>()
-            .FirstOrDefault(s => s.ReferenceNumber == ServiceReference);
-
-        AddMissingData(context, department, worker, request, service);
-
-        context.SaveChanges();
-    }
-
-    public static async Task SeedAsync(DbContext context, CancellationToken ct)
-    {
-        var department = await context.Set<Department>()
-            .Include(d => d.JobRoles)
-            .SingleAsync(d => d.Name == "Maintenance", ct);
-
-        var worker = await context.Set<Worker>()
-            .FirstOrDefaultAsync(w => w.ReferenceNumber == WorkerReference, ct);
-
-        var request = await context.Set<ServiceRequest>()
-            .FirstOrDefaultAsync(r => r.ReferenceNumber == RequestReference, ct);
-
-        var service = await context.Set<Service>()
-            .FirstOrDefaultAsync(s => s.ReferenceNumber == ServiceReference, ct);
-
-        AddMissingData(context, department, worker, request, service);
-
-        await context.SaveChangesAsync(ct);
-    }
-
-    private static void AddMissingData(
-        DbContext context,
-        Department department,
-        Worker? worker,
-        ServiceRequest? request,
-        Service? service)
-    {
-        if (worker == null)
+        // 1. Departments
+        foreach (var seed in DemoSeedData.Departments)
         {
-            worker = new Worker
-            {
-                ReferenceNumber = WorkerReference,
-                Name = "John Smith",
-                Email = WorkerEmail,
-                Department = department,
-                JobRole = department.JobRoles.Single(
-                    jr => jr.Name == "Electrician"),
-                SkillLevel = SkillLevel.Advanced,
-                AvailabilityStatus = AvailabilityStatus.Available
-            };
+            var department = await GetOrAddAsync(
+                context.Departments,
+                d => d.Name == seed.Name,
+                seed);
 
-            context.Add(worker);
+            departments.Add(seed.Name, department);
         }
 
-        if (request == null)
-        {
-            request = new ServiceRequest
-            {
-                ReferenceNumber = RequestReference,
-                Title = "Electrical system inspection",
-                Description = "Inspect the building's electrical installations.",
-                ServiceRequestType = ServiceRequestType.NewService,
-                Status = ServiceRequestStatus.Accepted,
-                CreatedAtUtc = DateTime.UtcNow,
-                RequestedDueUtc = DateTime.UtcNow.AddDays(7)
-            };
+        await context.SaveChangesAsync();
 
-            context.Add(request);
+        // 2. Job roles
+        foreach (var seed in DemoSeedData.JobRoles)
+        {
+            var department = departments[seed.DepartmentName];
+
+            seed.Entity.Department = department;
+
+            var jobRole = await GetOrAddAsync(
+                context.JobRoles,
+                jr => jr.Name == seed.Entity.Name
+                    && jr.DepartmentId == department.Id,
+                seed.Entity);
+
+            jobRoles.Add(
+                (seed.DepartmentName, seed.Entity.Name),
+                jobRole);
         }
 
-        if (service == null)
-        {
-            service = new Service
-            {
-                ReferenceNumber = ServiceReference,
-                Title = "Building electrical inspection",
-                Description = "Inspect electrical installations and identify potential faults.",
-                ServiceRequest = request,
-                Status = ServiceStatus.Scheduled,
-                Priority = ServicePriority.Medium,
-                Location = "Building A",
-                Duration = TimeSpan.FromHours(2),
-                DueAtUtc = request.RequestedDueUtc,
-                SkillLevel = SkillLevel.Advanced,
-                Cost = 150m,
-                Workers = [worker]
-            };
+        await context.SaveChangesAsync();
 
-            context.Add(service);
+        // 3. Identity accounts
+        foreach (var seed in DemoSeedData.Accounts)
+        {
+            var user = await GetOrCreateUserAsync(
+                userManager,
+                seed.Email,
+                seed.Role,
+                password);
+
+            accounts.Add(seed.Email, user);
+        }
+
+        // 4. Service requests
+        foreach (var seed in DemoSeedData.Requests)
+        {
+            var customer = accounts[seed.CustomerEmail];
+
+            seed.Entity.CustomerUserId = customer.Id;
+
+            var request = await GetOrAddAsync(
+                context.ServiceRequests,
+                r => r.ReferenceNumber == seed.Entity.ReferenceNumber,
+                seed.Entity);
+
+            request.CustomerUserId ??= customer.Id;
+
+            requests.Add(seed.Entity.ReferenceNumber, request);
+        }
+
+        // 5. Services
+        var serviceSeeds = DemoSeedData.Services;
+
+        foreach (var seed in serviceSeeds)
+        {
+            seed.Entity.ServiceRequest =
+                requests[seed.RequestReference];
+
+            var service = await GetOrAddAsync(
+                context.Services,
+                s => s.ReferenceNumber == seed.Entity.ReferenceNumber,
+                seed.Entity);
+
+            serviceRecords.Add(
+                seed.Entity.ReferenceNumber, service);
+        }
+
+        // 6. Workers
+        foreach (var seed in DemoSeedData.Workers)
+        {
+            var duplicateAccount = DemoSeedData.Workers
+                .Where(w => w.AccountEmail != null)
+                .GroupBy(w => w.AccountEmail, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault(group => group.Count() > 1);
+
+            if (duplicateAccount != null)
+            {
+                throw new InvalidOperationException(
+                    $"Multiple demo workers are assigned to account " +
+                    $"'{duplicateAccount.Key}'.");
+            }
+
+            seed.Entity.Department =
+                departments[seed.DepartmentName];
+
+            seed.Entity.JobRole =
+                jobRoles[(seed.DepartmentName, seed.JobRoleName)];
+
+            var worker = await GetOrAddAsync(
+                context.Workers,
+                w => w.ReferenceNumber == seed.Entity.ReferenceNumber,
+                seed.Entity);
+
+            if (seed.AccountEmail != null
+                && worker.ApplicationUserId == null)
+            {
+                var account = accounts[seed.AccountEmail];
+
+                bool alreadyLinked = await context.Workers.AnyAsync(
+                    w => w.ApplicationUserId == account.Id);
+
+                if (!alreadyLinked)
+                {
+                    worker.ApplicationUserId = account.Id;
+                }
+            }
+
+            workers.Add(seed.Entity.ReferenceNumber, worker);
+        }
+
+        // 7. Assign workers to newly created services
+        foreach (var seed in serviceSeeds)
+        {
+            var service =
+                serviceRecords[seed.Entity.ReferenceNumber];
+
+            if (context.Entry(service).State == EntityState.Added)
+            {
+                service.Workers = seed.WorkerReferences
+                    .Select(reference => workers[reference])
+                    .ToList();
+            }
+        }
+
+        await context.SaveChangesAsync();
+    }
+
+    private static async Task<TEntity> GetOrAddAsync<TEntity>(
+        DbSet<TEntity> dbSet,
+        Expression<Func<TEntity, bool>> predicate,
+        TEntity seed)
+        where TEntity : class
+    {
+        var existing = await dbSet.FirstOrDefaultAsync(predicate);
+
+        if (existing != null)
+        {
+            return existing;
+        }
+
+        dbSet.Add(seed);
+
+        return seed;
+    }
+
+    private static async Task<ApplicationUser> GetOrCreateUserAsync(
+        UserManager<ApplicationUser> userManager,
+        string email,
+        string role,
+        string password)
+    {
+        var user = await userManager.FindByNameAsync(email);
+
+        if (user != null)
+        {
+            if (!await userManager.IsInRoleAsync(user, role))
+            {
+                throw new InvalidOperationException(
+                    $"Account {email} does not have the expected demo role.");
+            }
+
+            return user;
+        }
+
+        user = new ApplicationUser
+        {
+            Email = email,
+            UserName = email,
+            EmailConfirmed = true
+        };
+
+        EnsureSuccess(
+            await userManager.CreateAsync(user, password));
+
+        EnsureSuccess(
+            await userManager.AddToRoleAsync(user, role));
+
+        return user;
+    }
+
+    private static void EnsureSuccess(IdentityResult result)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ",
+                    result.Errors.Select(e => e.Description)));
         }
     }
 }

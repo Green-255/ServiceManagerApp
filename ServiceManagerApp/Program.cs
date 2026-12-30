@@ -9,22 +9,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
-//builder.Services.AddDbContext<ApplicationDbContext>(options =>
-//    options.UseSqlServer(connectionString));
-
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-{
-    options.UseSqlServer(connectionString);
-
-    if (builder.Environment.IsDevelopment())
-    {
-        options
-            .UseSeeding((context, _) =>
-                DatabaseSeeder.Seed(context))
-            .UseAsyncSeeding((context, _, ct) =>
-                DatabaseSeeder.SeedAsync(context, ct));
-    }
-});
+    options.UseSqlServer(connectionString));
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
@@ -55,10 +41,28 @@ else
 app.UseHttpsRedirection();
 app.UseRouting();
 
+//using (var scope = app.Services.CreateScope())
+//{
+//    await IdentitySeeder.SeedRolesAsync(scope.ServiceProvider);
+//}
+
 using (var scope = app.Services.CreateScope())
 {
     await IdentitySeeder.SeedRolesAsync(scope.ServiceProvider);
+
+    if (app.Environment.IsDevelopment()
+        && app.Configuration.GetValue<bool>("DemoAccounts:Enabled"))
+    {
+        var password = app.Configuration["DemoAccounts:Password"]
+            ?? throw new InvalidOperationException(
+                "Demo account password is missing.");
+
+        await DemoDataSeeder.SeedAsync(
+            scope.ServiceProvider,
+            password);
+    }
 }
+
 app.UseAuthentication();
 app.UseAuthorization();
 
