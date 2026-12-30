@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ServiceManagerApp.Data;
+using ServiceManagerApp.Data.Seeding;
 using ServiceManagerApp.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,10 +41,28 @@ else
 app.UseHttpsRedirection();
 app.UseRouting();
 
+//using (var scope = app.Services.CreateScope())
+//{
+//    await IdentitySeeder.SeedRolesAsync(scope.ServiceProvider);
+//}
+
 using (var scope = app.Services.CreateScope())
 {
     await IdentitySeeder.SeedRolesAsync(scope.ServiceProvider);
+
+    if (app.Environment.IsDevelopment()
+        && app.Configuration.GetValue<bool>("DemoAccounts:Enabled"))
+    {
+        var password = app.Configuration["DemoAccounts:Password"]
+            ?? throw new InvalidOperationException(
+                "Demo account password is missing.");
+
+        await DemoDataSeeder.SeedAsync(
+            scope.ServiceProvider,
+            password);
+    }
 }
+
 app.UseAuthentication();
 app.UseAuthorization();
 
